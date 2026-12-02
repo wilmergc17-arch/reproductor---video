@@ -268,10 +268,13 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
         observer?.let { getApplication<Application>().contentResolver.unregisterContentObserver(it) }
     }
 
-    /** Reels: los videos cortos más los agregados a mano, menos los quitados a mano. */
+    /**
+     * Reels: los videos cortos, los de carpetas conectadas a Reels y los agregados a mano,
+     * menos los quitados a mano.
+     */
     private fun reelsOf(videos: List<Video>): List<Video> {
         val marks = reelPrefs.state.value
-        return videos.filter { marks.inReels(it.uri.toString(), it.kind is VideoKind.Reel) }
+        return videos.filter { marks.inReels(it.uri.toString(), it.kind is VideoKind.Reel, it.folderPath) }
             .sortedByDescending { it.dateAddedSec }
     }
 

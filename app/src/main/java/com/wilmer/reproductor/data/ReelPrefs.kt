@@ -13,9 +13,22 @@ data class ReelMarks(
     val added: Set<String> = emptySet(),
     val removed: Set<String> = emptySet(),
     val favorites: Set<String> = emptySet(),
+    /**
+     * Carpetas conectadas a Reels (por ejemplo la del atajo R Download): todo video dentro de
+     * ellas o de sus subcarpetas entra a Reels sin importar su duración.
+     */
+    val folders: Set<String> = emptySet(),
 ) {
     /** autoReel: si el clasificador ya lo considera reel (menos de 10 minutos). */
-    fun inReels(uri: String, autoReel: Boolean): Boolean = uri in added || (autoReel && uri !in removed)
+    fun inReels(uri: String, autoReel: Boolean, folderPath: String = ""): Boolean =
+        uri in added || ((autoReel || inReelFolder(folderPath)) && uri !in removed)
+
+    /** Si la carpeta (o una carpeta que la contiene) está conectada a Reels. */
+    fun inReelFolder(folderPath: String): Boolean =
+        folderPath.isNotEmpty() && folders.any { folderPath.startsWith(it, ignoreCase = true) }
+
+    /** Si esta carpeta exacta está conectada a Reels. */
+    fun isReelFolder(folderPath: String): Boolean = folderPath in folders
 
     fun isFavorite(uri: String): Boolean = uri in favorites
 }
@@ -41,6 +54,9 @@ class ReelPrefs private constructor(context: Context) {
     fun setFavorite(uris: Collection<String>, favorite: Boolean) =
         change { it.copy(favorites = if (favorite) it.favorites + uris else it.favorites - uris.toSet()) }
 
+    fun setReelFolder(folderPath: String, connected: Boolean) =
+        change { it.copy(folders = if (connected) it.folders + folderPath else it.folders - folderPath) }
+
     private fun change(f: (ReelMarks) -> ReelMarks) {
         val next = f(_state.value)
         _state.value = next
@@ -48,6 +64,7 @@ class ReelPrefs private constructor(context: Context) {
             .putStringSet("agregados", next.added)
             .putStringSet("quitados", next.removed)
             .putStringSet("favoritos", next.favorites)
+            .putStringSet("carpetas", next.folders)
             .apply()
     }
 
@@ -55,6 +72,7 @@ class ReelPrefs private constructor(context: Context) {
         added = prefs.getStringSet("agregados", null)?.toSet().orEmpty(),
         removed = prefs.getStringSet("quitados", null)?.toSet().orEmpty(),
         favorites = prefs.getStringSet("favoritos", null)?.toSet().orEmpty(),
+        folders = prefs.getStringSet("carpetas", null)?.toSet().orEmpty(),
     )
 
     companion object {

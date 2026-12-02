@@ -12,8 +12,8 @@ android {
         applicationId = "com.wilmer.reproductor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.11.0"
+        versionCode = 16
+        versionName = "0.13.0"
     }
 
     // Llave de depuración fija (guardada en el repo): cada APK de GitHub Actions queda firmado igual,

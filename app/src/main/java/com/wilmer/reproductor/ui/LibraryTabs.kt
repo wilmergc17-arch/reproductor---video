@@ -68,6 +68,10 @@ import androidx.compose.ui.unit.dp
 import com.wilmer.reproductor.classify.VideoKind
 import com.wilmer.reproductor.data.Playlist
 import com.wilmer.reproductor.data.PlaylistStore
+import com.wilmer.reproductor.data.ReelMarks
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.Switch
 import com.wilmer.reproductor.data.Video
 import androidx.core.net.toUri
 
@@ -102,14 +106,43 @@ fun VideoList(
 @Composable
 fun ReelsTab(
     reels: List<Video>,
-    favorites: Set<String>,
+    marks: ReelMarks,
     play: (List<Video>, Int, Boolean) -> Unit,
     askAdd: (List<Video>) -> Unit,
+    onDownloadByTopic: () -> Unit,
 ) {
     var onlyFavorites by rememberSaveable { mutableStateOf(false) }
-    val favoriteReels = reels.filter { it.uri.toString() in favorites }
-    val shown = if (onlyFavorites) favoriteReels else reels
+    var topic by rememberSaveable { mutableStateOf<String?>(null) }
+    // Temas: cada subcarpeta de una carpeta conectada a Reels (por ejemplo RDownload/Gym)
+    val topics = reels.filter { marks.inReelFolder(it.folderPath) }
+        .groupingBy { it.folder }.eachCount()
+        .toList().sortedBy { it.first.lowercase() }
+    val activeTopic = topic?.takeIf { t -> topics.any { it.first == t } }
+    val byTopic = activeTopic?.let { t -> reels.filter { it.folder == t && marks.inReelFolder(it.folderPath) } } ?: reels
+    val favoriteReels = byTopic.filter { marks.isFavorite(it.uri.toString()) }
+    val shown = if (onlyFavorites) favoriteReels else byTopic
     Column(Modifier.fillMaxSize()) {
+        if (topics.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    FilterChip(
+                        selected = activeTopic == null,
+                        onClick = { topic = null },
+                        label = { Text("Todos los temas") },
+                    )
+                }
+                items(topics, key = { it.first }) { (name, count) ->
+                    FilterChip(
+                        selected = activeTopic == name,
+                        onClick = { topic = if (activeTopic == name) null else name },
+                        label = { Text("$name $count") },
+                    )
+                }
+            }
+        }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -118,7 +151,7 @@ fun ReelsTab(
             FilterChip(
                 selected = !onlyFavorites,
                 onClick = { onlyFavorites = false },
-                label = { Text("Todos ${reels.size}") },
+                label = { Text("Todos ${byTopic.size}") },
             )
             FilterChip(
                 selected = onlyFavorites,
@@ -127,6 +160,9 @@ fun ReelsTab(
                 leadingIcon = { Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = onDownloadByTopic) {
+                Icon(Icons.Default.Download, contentDescription = "Descargar por tema")
+            }
             GradientButton(
                 "Aleatorio",
                 onClick = { play(shown, 0, true) },
@@ -140,7 +176,8 @@ fun ReelsTab(
                 empty = if (onlyFavorites) {
                     "Aún no tienes reels favoritos. Toca el corazón mientras ves un reel o usa el menú ⋮ de un video."
                 } else {
-                    "No hay reels. Aquí aparecen los videos de menos de 10 minutos y los que agregues con \"Agregar a Reels\" en el menú ⋮ de cualquier video."
+                    "No hay reels. Aquí aparecen los videos de menos de 10 minutos, los que agregues con \"Agregar a Reels\" en el menú ⋮ de cualquier video " +
+                        "y todo lo de las carpetas que conectes a Reels (abre la carpeta en Carpetas y activa \"Enviar a Reels\")."
                 },
                 columns = 3,
                 aspectRatio = 9f / 16f,
@@ -285,12 +322,17 @@ fun FoldersTab(
     onOpen: (String) -> Unit,
     play: (List<Video>, Int) -> Unit,
     askAdd: (List<Video>) -> Unit,
+    reelMarks: ReelMarks,
+    onReelFolder: (String, Boolean) -> Unit,
 ) {
     val folder = openPath?.let { p -> state.folders.firstOrNull { it.path == p } }
     if (folder != null) {
         val videos = folder.videos.filter { it.matchesQuery(query) }.sortedFor(sort)
         VideoList(videos, "Carpeta vacía.", play, askAdd, header = {
-            PlayAllBar(onPlay = { play(videos, 0) }, onAdd = { askAdd(videos) }, count = videos.size)
+            Column {
+                ReelFolderSwitch(folder.path, reelMarks, onReelFolder)
+                PlayAllBar(onPlay = { play(videos, 0) }, onAdd = { askAdd(videos) }, count = videos.size)
+            }
         })
         return
     }
@@ -328,7 +370,8 @@ fun FoldersTab(
                 Column(Modifier.weight(1f)) {
                     Text(f.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${f.videos.size} videos · ${formatSize(f.videos.sumOf { it.sizeBytes })}",
+                        "${f.videos.size} videos · ${formatSize(f.videos.sumOf { it.sizeBytes })}" +
+                            if (reelMarks.inReelFolder(f.path)) " · va a Reels" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -337,6 +380,36 @@ fun FoldersTab(
                 }
             }
         }
+    }
+}
+
+/**
+ * Interruptor "Enviar a Reels" de una carpeta. Pensado para la carpeta donde el atajo
+ * R Download guarda lo que bajas: lo nuevo que llegue ahí aparece solo en Reels, y cada
+ * subcarpeta sale como un tema.
+ */
+@Composable
+private fun ReelFolderSwitch(path: String, marks: ReelMarks, onChange: (String, Boolean) -> Unit) {
+    val own = marks.isReelFolder(path)
+    val inherited = !own && marks.inReelFolder(path)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Enviar a Reels", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                if (inherited) "Ya va a Reels porque está dentro de una carpeta conectada"
+                else "Todo lo que llegue aquí (y a sus subcarpetas) aparece en Reels; cada subcarpeta es un tema",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = own || inherited, enabled = !inherited, onCheckedChange = { onChange(path, it) })
     }
 }
 
