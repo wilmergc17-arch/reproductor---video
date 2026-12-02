@@ -70,6 +70,7 @@ import com.wilmer.reproductor.data.Playlist
 import com.wilmer.reproductor.data.PlaylistStore
 import com.wilmer.reproductor.data.ReelMarks
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.Switch
 import com.wilmer.reproductor.data.Video
 import androidx.core.net.toUri
@@ -108,6 +109,7 @@ fun ReelsTab(
     marks: ReelMarks,
     play: (List<Video>, Int, Boolean) -> Unit,
     askAdd: (List<Video>) -> Unit,
+    onDownloadByTopic: () -> Unit,
 ) {
     var onlyFavorites by rememberSaveable { mutableStateOf(false) }
     var topic by rememberSaveable { mutableStateOf<String?>(null) }
@@ -158,6 +160,9 @@ fun ReelsTab(
                 leadingIcon = { Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = onDownloadByTopic) {
+                Icon(Icons.Default.Download, contentDescription = "Descargar por tema")
+            }
             GradientButton(
                 "Aleatorio",
                 onClick = { play(shown, 0, true) },

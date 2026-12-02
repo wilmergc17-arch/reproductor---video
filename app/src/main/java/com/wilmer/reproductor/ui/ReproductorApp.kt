@@ -314,6 +314,9 @@ fun LibraryScreen(viewModel: LibraryViewModel, onPlay: (PlaybackRequest) -> Unit
     // Ajustes y tema (pantalla encima de la biblioteca); Atrás la cierra primero
     var settingsOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
+    // Descargar videos cortos por tema (Pexels y Pixabay), abierto desde Reels
+    var topicDownloadsOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = topicDownloadsOpen) { topicDownloadsOpen = false }
 
     // "Seguir viendo": videos a medias; se recalcula al cerrar el reproductor
     val resumeStore = remember { ResumeStore(context) }
@@ -672,6 +675,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onPlay: (PlaybackRequest) -> Unit
                         marks = reelMarks,
                         play = playReels,
                         askAdd = askAdd,
+                        onDownloadByTopic = { topicDownloadsOpen = true },
                     )
                     Tab.LISTAS -> Unit
                 }
@@ -704,6 +708,10 @@ fun LibraryScreen(viewModel: LibraryViewModel, onPlay: (PlaybackRequest) -> Unit
 
     if (settingsOpen) {
         SettingsScreen(onClose = { settingsOpen = false })
+    }
+
+    if (topicDownloadsOpen) {
+        TopicDownloadScreen(onClose = { topicDownloadsOpen = false })
     }
 
     if (sourcesDialog) {
