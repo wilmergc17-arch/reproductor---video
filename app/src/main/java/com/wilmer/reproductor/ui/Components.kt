@@ -9,6 +9,14 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.runtime.compositionLocalOf
+import android.widget.Toast
+import com.wilmer.reproductor.data.ReelMarks
+import com.wilmer.reproductor.data.ReelPrefs
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
@@ -349,6 +357,14 @@ class Selection {
 
 val LocalSelection = staticCompositionLocalOf<Selection?> { null }
 
+/** Agregar o quitar videos de Reels y marcar favoritos (marks se actualiza al cambiar). */
+class ReelActions(val marks: ReelMarks, val store: ReelPrefs) {
+    fun inReels(video: Video) = marks.inReels(video.uri.toString(), video.kind is VideoKind.Reel)
+    fun isFavorite(video: Video) = marks.isFavorite(video.uri.toString())
+}
+
+val LocalReelActions = compositionLocalOf<ReelActions?> { null }
+
 /** Pide confirmación para borrar videos del teléfono (la pantalla principal muestra el diálogo). */
 val LocalDeleteRequest = staticCompositionLocalOf<((List<Video>) -> Unit)?> { null }
 
@@ -439,6 +455,25 @@ fun LibraryVideoMenu(video: Video, dismiss: () -> Unit, onPlay: () -> Unit, onAd
             MenuItem("Ver de duración similar", Metric.DURACION.icon) { dismiss(); similar(video, Metric.DURACION) }
         }
     }
+    LocalReelActions.current?.let { reels ->
+        val key = video.uri.toString()
+        if (reels.inReels(video)) {
+            MenuItem("Quitar de Reels", Icons.Default.RemoveCircleOutline) {
+                dismiss(); reels.store.removeFromReels(listOf(key))
+                Toast.makeText(context, "Quitado de Reels", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            MenuItem("Agregar a Reels", Icons.Default.Slideshow) {
+                dismiss(); reels.store.addToReels(listOf(key))
+                Toast.makeText(context, "Agregado a Reels", Toast.LENGTH_SHORT).show()
+            }
+        }
+        if (reels.isFavorite(video)) {
+            MenuItem("Quitar de favoritos", Icons.Default.FavoriteBorder) { dismiss(); reels.store.toggleFavorite(key) }
+        } else {
+            MenuItem("Agregar a favoritos", Icons.Default.Favorite) { dismiss(); reels.store.toggleFavorite(key) }
+        }
+    }
     if (selection != null) {
         MenuItem("Seleccionar varios", Icons.Default.Check) { dismiss(); selection.toggle(video) }
     }
@@ -516,6 +551,14 @@ fun LibraryVideoCard(video: Video, aspectRatio: Float, onClick: () -> Unit, onAd
                 video.durationMs,
                 corner = 18.dp,
             )
+            if (LocalReelActions.current?.isFavorite(video) == true) {
+                Icon(
+                    Icons.Default.Favorite,
+                    contentDescription = "Favorito",
+                    tint = Color(0xFFFF3D7F),
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).size(20.dp),
+                )
+            }
             if (selectionMode) {
                 SelectionMark(selected, Modifier.align(Alignment.TopStart).padding(8.dp))
             } else {

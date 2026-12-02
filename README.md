@@ -2,7 +2,12 @@
 
 Reproductor de video para Android en Kotlin con Jetpack Compose y Media3 (ExoPlayer).
 
-## Qué hace (versión 0.10.0)
+## Qué hace (versión 0.11.0)
+
+### Novedades 0.11.0
+- **Reels aleatorios:** botón Aleatorio en la sección Reels.
+- **Favoritos:** corazón a la derecha mientras ves un reel (o doble toque al centro), filtro Favoritos en Reels y opción en el menú ⋮ de cualquier video.
+- **Agregar a Reels o quitar de Reels** desde el menú ⋮ de cualquier video, o varios a la vez desde la selección (⋮ de la barra de selección). Por defecto Reels muestra los videos de menos de 10 minutos.
 
 ### Novedades 0.10.0
 - **Reels tipo TikTok:** solo al abrir un video desde la sección Reels, deslizar arriba pasa al siguiente y abajo al anterior (con animación); un toque pausa o reanuda; cada reel se repite hasta que deslizas y la imagen se ajusta sola. Ahí el volumen y el brillo se manejan con los botones y ajustes del teléfono. Las demás secciones siguen igual.

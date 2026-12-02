@@ -17,6 +17,7 @@ import com.wilmer.reproductor.data.LibraryCache
 import com.wilmer.reproductor.data.readDurations
 import com.wilmer.reproductor.data.withDuration
 import com.wilmer.reproductor.data.PlaylistStore
+import com.wilmer.reproductor.data.ReelPrefs
 import com.wilmer.reproductor.data.ScanSettings
 import com.wilmer.reproductor.data.ScanSettingsStore
 import com.wilmer.reproductor.data.Video
@@ -63,6 +64,8 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     private val scanner = FileScanner(app)
     private val scanStore = ScanSettingsStore(app)
     val playlists = PlaylistStore(app)
+    /** Videos agregados o quitados de Reels a mano y favoritos. */
+    val reelPrefs = ReelPrefs.get(app)
     val scanSettings: StateFlow<ScanSettings> = scanStore.settings
 
     private val _state = MutableStateFlow(LibraryState())
@@ -75,6 +78,10 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     private var reloadJob: Job? = null
 
     init {
+        // Al mover un video a Reels (o quitarlo) la pestaña se actualiza al instante
+        viewModelScope.launch {
+            reelPrefs.state.collect { _state.update { s -> s.copy(reels = reelsOf(s.videos)) } }
+        }
         // Muestra enseguida lo guardado; si hay carpetas configuradas, lo renueva en segundo plano
         val settings = scanStore.settings.value
         if (settings.fullScan || settings.folders.isNotEmpty()) {
@@ -261,10 +268,17 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
         observer?.let { getApplication<Application>().contentResolver.unregisterContentObserver(it) }
     }
 
+    /** Reels: los videos cortos más los agregados a mano, menos los quitados a mano. */
+    private fun reelsOf(videos: List<Video>): List<Video> {
+        val marks = reelPrefs.state.value
+        return videos.filter { marks.inReels(it.uri.toString(), it.kind is VideoKind.Reel) }
+            .sortedByDescending { it.dateAddedSec }
+    }
+
     private fun buildState(videos: List<Video>): LibraryState {
         val movies = videos.filter { it.kind is VideoKind.Movie }
             .sortedBy { it.kind.title.lowercase() }
-        val reels = videos.filter { it.kind is VideoKind.Reel }.sortedByDescending { it.dateAddedSec }
+        val reels = reelsOf(videos)
         val others = videos.filter { it.kind is VideoKind.Other }
 
         val shows = videos.filter { it.kind is VideoKind.Episode }

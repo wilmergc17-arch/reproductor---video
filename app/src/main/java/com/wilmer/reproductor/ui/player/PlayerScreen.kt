@@ -69,6 +69,16 @@ import androidx.compose.ui.unit.dp
 import com.wilmer.reproductor.PlaybackService
 import com.wilmer.reproductor.data.AppSettings
 import com.wilmer.reproductor.data.QuietMode
+import com.wilmer.reproductor.data.ReelPrefs
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
 import com.wilmer.reproductor.data.TapMode
 import com.wilmer.reproductor.data.ResumeStore
 import com.wilmer.reproductor.ui.PlaybackRequest
@@ -143,6 +153,8 @@ fun PlayerScreen(
     }
 
     val reels = request.reels
+    val reelPrefs = remember { ReelPrefs.get(context) }
+    val reelMarks by reelPrefs.state.collectAsState()
     // Recordar posición: apagado en Ajustes o en Reels (los reels empiezan siempre desde el inicio)
     fun canResume() = !reels && currentSettings.rememberPosition
     val seekStepMs = settings.seekStepSec * 1_000L
@@ -538,6 +550,11 @@ fun PlayerScreen(
                                         }
                                         else -> showOsd("No hay más videos en la lista")
                                     }
+                                    // Reels: doble toque al centro marca favorito, como en TikTok
+                                    reels -> lastId?.let { id ->
+                                        if (!reelPrefs.state.value.isFavorite(id)) reelPrefs.toggleFavorite(id)
+                                        showOsd("❤ En favoritos")
+                                    }
                                     else -> player.togglePlayPause()
                                 }
                             },
@@ -734,6 +751,30 @@ fun PlayerScreen(
                 },
                 onErrorNext = { player.seekToNext(); player.prepare() },
             )
+
+            // Reels: corazón de favorito siempre a la vista, a la derecha
+            if (reels) {
+                val favorite = lastId?.let(reelMarks::isFavorite) == true
+                IconButton(
+                    onClick = {
+                        lastId?.let { id ->
+                            showOsd(if (reelPrefs.toggleFavorite(id)) "❤ En favoritos" else "Quitado de favoritos")
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 14.dp, bottom = 210.dp)
+                        .size(52.dp)
+                        .background(Color.Black.copy(alpha = 0.35f), CircleShape),
+                ) {
+                    Icon(
+                        if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = if (favorite) "Quitar de favoritos" else "Agregar a favoritos",
+                        tint = if (favorite) Color(0xFFFF3D7F) else Color.White,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+            }
         }
     }
 

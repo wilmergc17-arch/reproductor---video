@@ -3,7 +3,10 @@ package com.wilmer.reproductor.ui
 import android.Manifest
 import android.app.Activity
 import androidx.activity.result.IntentSenderRequest
+import android.widget.Toast
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -371,14 +374,18 @@ fun LibraryScreen(viewModel: LibraryViewModel, onPlay: (PlaybackRequest) -> Unit
     }
 
     val play: (List<Video>, Int) -> Unit = { list, index -> onPlay(PlaybackRequest(list.toQueue(), index)) }
-    val playReels: (List<Video>, Int) -> Unit = { list, index ->
-        onPlay(PlaybackRequest(list.toQueue(), index, reels = true))
+    val playReels: (List<Video>, Int, Boolean) -> Unit = { list, index, shuffle ->
+        onPlay(PlaybackRequest(list.toQueue(), index, shuffle = shuffle, reels = true))
     }
+    val reelMarks by viewModel.reelPrefs.state.collectAsState()
+    val reelActions = remember(reelMarks) { ReelActions(reelMarks, viewModel.reelPrefs) }
+    var selectionMenu by remember { mutableStateOf(false) }
     val askAdd: (List<Video>) -> Unit = { list -> addToPlaylist = list.map { it.toEntry() } }
 
     CompositionLocalProvider(
         LocalSelection provides selection,
         LocalDeleteRequest provides requestDelete,
+        LocalReelActions provides reelActions,
         LocalSimilarRequest provides requestSimilar,
     ) {
     Scaffold(
@@ -410,11 +417,44 @@ fun LibraryScreen(viewModel: LibraryViewModel, onPlay: (PlaybackRequest) -> Unit
                     IconButton(onClick = { askAdd(selectedVideos()) }) {
                         Icon(Icons.Default.PlaylistAdd, contentDescription = "Agregar seleccionados a una lista")
                     }
-                    IconButton(onClick = { shareVideos(context, selectedVideos().map { it.uri }) }) {
-                        Icon(Icons.Default.Share, contentDescription = "Compartir seleccionados")
-                    }
                     IconButton(onClick = { requestDelete(selectedVideos()) }) {
                         Icon(Icons.Default.Delete, contentDescription = "Eliminar seleccionados del teléfono")
+                    }
+                    Box {
+                        IconButton(onClick = { selectionMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Más opciones")
+                        }
+                        DropdownMenu(expanded = selectionMenu, onDismissRequest = { selectionMenu = false }) {
+                            val keys = { selectedVideos().map { it.uri.toString() } }
+                            MenuItem("Compartir", Icons.Default.Share) {
+                                selectionMenu = false
+                                shareVideos(context, selectedVideos().map { it.uri })
+                            }
+                            if (tab == Tab.REELS) {
+                                MenuItem("Quitar de Reels", Icons.Default.RemoveCircleOutline) {
+                                    selectionMenu = false
+                                    viewModel.reelPrefs.removeFromReels(keys())
+                                    selection.clear()
+                                }
+                            } else {
+                                MenuItem("Agregar a Reels", Icons.Default.Slideshow) {
+                                    selectionMenu = false
+                                    val n = keys().size
+                                    viewModel.reelPrefs.addToReels(keys())
+                                    selection.clear()
+                                    Toast.makeText(
+                                        context,
+                                        if (n == 1) "Se agregó 1 video a Reels" else "Se agregaron $n videos a Reels",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                            MenuItem("Agregar a favoritos", Icons.Default.Favorite) {
+                                selectionMenu = false
+                                viewModel.reelPrefs.setFavorite(keys(), true)
+                                selection.clear()
+                            }
+                        }
                     }
                 },
             ) else Column {
@@ -625,11 +665,9 @@ fun LibraryScreen(viewModel: LibraryViewModel, onPlay: (PlaybackRequest) -> Unit
                             detail = null
                         },
                     )
-                    Tab.REELS -> VideoGrid(
-                        videos = state.reels.filter { it.matchesQuery(query) }.sortedFor(sort),
-                        empty = "No hay reels: aquí aparecen los videos de menos de 10 minutos.",
-                        columns = 3,
-                        aspectRatio = 9f / 16f,
+                    Tab.REELS -> ReelsTab(
+                        reels = state.reels.filter { it.matchesQuery(query) }.sortedFor(sort),
+                        favorites = reelMarks.favorites,
                         play = playReels,
                         askAdd = askAdd,
                     )

@@ -40,6 +40,9 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -89,6 +92,60 @@ fun VideoList(
                 video = video,
                 onClick = { play(videos, index) },
                 onAddToPlaylist = { askAdd(listOf(video)) },
+            )
+        }
+    }
+}
+
+/** Reels: filtro Todos o Favoritos, botón Aleatorio y la cuadrícula vertical. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun ReelsTab(
+    reels: List<Video>,
+    favorites: Set<String>,
+    play: (List<Video>, Int, Boolean) -> Unit,
+    askAdd: (List<Video>) -> Unit,
+) {
+    var onlyFavorites by rememberSaveable { mutableStateOf(false) }
+    val favoriteReels = reels.filter { it.uri.toString() in favorites }
+    val shown = if (onlyFavorites) favoriteReels else reels
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterChip(
+                selected = !onlyFavorites,
+                onClick = { onlyFavorites = false },
+                label = { Text("Todos ${reels.size}") },
+            )
+            FilterChip(
+                selected = onlyFavorites,
+                onClick = { onlyFavorites = true },
+                label = { Text("Favoritos ${favoriteReels.size}") },
+                leadingIcon = { Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+            Spacer(Modifier.weight(1f))
+            GradientButton(
+                "Aleatorio",
+                onClick = { play(shown, 0, true) },
+                icon = Icons.Default.Shuffle,
+                enabled = shown.isNotEmpty(),
+            )
+        }
+        Box(Modifier.weight(1f)) {
+            VideoGrid(
+                videos = shown,
+                empty = if (onlyFavorites) {
+                    "Aún no tienes reels favoritos. Toca el corazón mientras ves un reel o usa el menú ⋮ de un video."
+                } else {
+                    "No hay reels. Aquí aparecen los videos de menos de 10 minutos y los que agregues con \"Agregar a Reels\" en el menú ⋮ de cualquier video."
+                },
+                columns = 3,
+                aspectRatio = 9f / 16f,
+                play = { list, index -> play(list, index, false) },
+                askAdd = askAdd,
             )
         }
     }
