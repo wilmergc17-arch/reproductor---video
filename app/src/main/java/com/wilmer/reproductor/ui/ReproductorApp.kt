@@ -643,6 +643,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, onPlay: (PlaybackRequest) -> Unit
                         onOpen = { detail = Detail.FolderDetail(it) },
                         play = play,
                         askAdd = askAdd,
+                        reelMarks = reelMarks,
+                        onReelFolder = { path, on -> viewModel.reelPrefs.setReelFolder(path, on) },
                     )
                     Tab.PELICULAS -> VideoGrid(
                         videos = state.movies.filter { it.matchesQuery(query) }.sortedFor(sort),
@@ -667,7 +669,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onPlay: (PlaybackRequest) -> Unit
                     )
                     Tab.REELS -> ReelsTab(
                         reels = state.reels.filter { it.matchesQuery(query) }.sortedFor(sort),
-                        favorites = reelMarks.favorites,
+                        marks = reelMarks,
                         play = playReels,
                         askAdd = askAdd,
                     )
