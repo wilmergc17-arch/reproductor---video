@@ -34,7 +34,7 @@ data class DownloadSettings(
     val hasAnyKey: Boolean get() = pexelsKey.isNotBlank() || pixabayKey.isNotBlank()
 }
 
-val DEFAULT_TOPICS = listOf("Naturaleza", "Gym", "Cocina", "Autos", "Ciudad", "Animales")
+val DEFAULT_TOPICS = listOf("Terror", "Historia", "Comedia", "Anime")
 
 /** Carpeta (relativa al almacenamiento) donde quedan las descargas, conectada a Reels. */
 const val DOWNLOADS_RELATIVE = "Movies/Repropower/"
