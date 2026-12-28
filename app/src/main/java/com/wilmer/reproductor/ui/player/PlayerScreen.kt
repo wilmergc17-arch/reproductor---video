@@ -67,6 +67,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.dp
 import com.wilmer.reproductor.PlaybackService
+import com.wilmer.reproductor.ai.AiSubtitles
 import com.wilmer.reproductor.data.AppSettings
 import com.wilmer.reproductor.data.QuietMode
 import com.wilmer.reproductor.data.ReelPrefs
@@ -357,6 +358,14 @@ fun PlayerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Subtítulos de IA: al cambiar de video se cargan los ya hechos; al cerrar se detiene la IA
+    LaunchedEffect(lastId) {
+        lastId?.let { AiSubtitles.open(context, it) }
+    }
+    DisposableEffect(Unit) {
+        onDispose { AiSubtitles.close() }
+    }
+
     // Progreso de la barra
     LaunchedEffect(player) {
         while (true) {
@@ -496,6 +505,17 @@ fun PlayerScreen(
                 it.keepScreenOn = isPlaying
             },
         )
+
+        // Subtítulos traducidos con IA (se dibujan encima del video)
+        if (!inPip) {
+            AiSubtitleOverlay(
+                player = player,
+                currentId = lastId,
+                scale = settings.subtitleScale,
+                controlsVisible = controlsVisible,
+                modifier = Modifier.graphicsLayer { translationY = reelOffset.value },
+            )
+        }
 
         if (!inPip) {
             // Capa de gestos: toques, doble toque y deslizamientos
@@ -793,7 +813,7 @@ fun PlayerScreen(
             options = trackOptions(tracks, C.TRACK_TYPE_AUDIO),
             offSelected = false,
             offLabel = null,
-            extraAction = null,
+            extraActions = emptyList(),
             onDismiss = { dialog = null },
             onSelect = { player.selectTrack(it); dialog = null },
             onOff = {},
@@ -804,10 +824,13 @@ fun PlayerScreen(
             offSelected = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) ||
                 trackOptions(tracks, C.TRACK_TYPE_TEXT).none { it.selected },
             offLabel = "Desactivados",
-            extraAction = "Cargar archivo de subtítulos…" to {
-                dialog = null
-                pickSubtitle.launch(arrayOf("*/*"))
-            },
+            extraActions = listOf(
+                "✨ Generar subtítulos traducidos con IA…" to { dialog = PlayerDialog.AI_SUBTITLES },
+                "Cargar archivo de subtítulos…" to {
+                    dialog = null
+                    pickSubtitle.launch(arrayOf("*/*"))
+                },
+            ),
             onDismiss = { dialog = null },
             onSelect = { player.selectTrack(it); dialog = null },
             onOff = {
@@ -816,6 +839,13 @@ fun PlayerScreen(
                     .build()
                 dialog = null
             },
+        )
+        PlayerDialog.AI_SUBTITLES -> AiSubtitleDialog(
+            player = player,
+            currentId = lastId,
+            currentUri = player.currentMediaItem?.localConfiguration?.uri,
+            onDismiss = { dialog = null },
+            onMessage = { showOsd(it) },
         )
         PlayerDialog.SLEEP -> AlertDialog(
             onDismissRequest = { dialog = null },
@@ -878,7 +908,7 @@ fun PlayerScreen(
     }
 }
 
-enum class PlayerDialog { SPEED, AUDIO, SUBTITLES, QUIET_ACCESS, SLEEP }
+enum class PlayerDialog { SPEED, AUDIO, SUBTITLES, AI_SUBTITLES, QUIET_ACCESS, SLEEP }
 
 /** Al soltar el dedo en Reels: pasa al video siguiente o anterior, o vuelve a su sitio. */
 private suspend fun finishReelSwipe(

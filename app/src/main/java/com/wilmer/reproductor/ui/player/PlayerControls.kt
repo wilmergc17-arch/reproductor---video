@@ -354,7 +354,7 @@ fun TrackDialog(
     options: List<TrackOption>,
     offSelected: Boolean,
     offLabel: String?,
-    extraAction: Pair<String, () -> Unit>?,
+    extraActions: List<Pair<String, () -> Unit>>,
     onDismiss: () -> Unit,
     onSelect: (TrackOption) -> Unit,
     onOff: () -> Unit,
@@ -373,10 +373,8 @@ fun TrackDialog(
                 if (options.isEmpty() && offLabel == null) {
                     item { Text("Este video no tiene otras pistas.") }
                 }
-                extraAction?.let { (label, action) ->
-                    item {
-                        TextButton(onClick = action, modifier = Modifier.padding(top = 8.dp)) { Text(label) }
-                    }
+                items(extraActions) { (label, action) ->
+                    TextButton(onClick = action, modifier = Modifier.padding(top = 4.dp)) { Text(label) }
                 }
             }
         },

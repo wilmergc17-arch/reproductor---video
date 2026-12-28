@@ -2,7 +2,16 @@
 
 Reproductor de video para Android en Kotlin con Jetpack Compose y Media3 (ExoPlayer).
 
-## Qué hace (versión 0.11.0)
+## Qué hace (versión 0.14.0)
+
+### Novedades 0.14.0: subtítulos traducidos con IA
+- En el reproductor: **Subtítulos → ✨ Generar subtítulos traducidos con IA…**
+- Todo pasa dentro del teléfono: [Whisper](https://github.com/openai/whisper) (vía [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)) escucha el audio y el traductor sin conexión de [ML Kit](https://developers.google.com/ml-kit/language/translation) lo traduce. No hay cuentas ni llaves.
+- La primera vez baja el modelo de voz (Rápido ≈105 MB, Equilibrado ≈160 MB, Preciso ≈375 MB) y el paquete de idioma del traductor (≈30 MB). Después funciona sin internet.
+- Empieza desde donde va el video y los subtítulos aparecen a medida que se generan. Al terminar se guardan (.srt) y la próxima vez salen al instante; también se pueden compartir.
+- Idioma del video: detectar solo o elegirlo. Traducir a español (por defecto), inglés, portugués, francés, italiano o alemán.
+- Al compilar, Gradle baja las librerías nativas de sherpa-onnx 2.0.4 y el detector de voz Silero VAD (solo ARM: arm64-v8a y armeabi-v7a).
+
 
 ### Novedades 0.11.0
 - **Reels aleatorios:** botón Aleatorio en la sección Reels.

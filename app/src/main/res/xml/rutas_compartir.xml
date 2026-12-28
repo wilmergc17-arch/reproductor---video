@@ -4,4 +4,6 @@
     <external-path name="interno" path="." />
     <!-- Tarjetas SD y otros volúmenes: se montan fuera del almacenamiento interno -->
     <root-path name="raiz" path="/" />
+    <!-- Subtítulos hechos con IA (.srt) -->
+    <files-path name="subtitulos" path="subtitulos-ia/" />
 </paths>
